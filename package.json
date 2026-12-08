@@ -1,0 +1,12 @@
+{
+    "name": "gleap-clerk",
+    "version": "1.0.0",
+    "description": "Zero-dependency Cloudflare Worker that exchanges verified Clerk session JWTs for HS256 Gleap Customer Identity Tokens.",
+    "type": "module",
+    "license": "MIT",
+    "scripts": {
+        "dev": "wrangler dev",
+        "deploy": "wrangler deploy",
+        "test": "node --test test/*.test.mjs"
+    }
+}

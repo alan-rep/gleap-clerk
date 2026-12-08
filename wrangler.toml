@@ -1,0 +1,21 @@
+name = "gleap-clerk"
+main = "src/index.js"
+compatibility_date = "2024-12-01"
+
+[vars]
+# Set either CLERK_PUBLISHABLE_KEY (pk_test_... / pk_live_...) or CLERK_ISSUER (https://clerk.yourdomain.com)
+CLERK_PUBLISHABLE_KEY = ""
+CLERK_ISSUER = ""
+# Comma-separated allowed origins (e.g. "https://example.com,https://app.example.com") or "*"
+ALLOWED_ORIGINS = "*"
+# Short-lived JWT TTL in seconds (60 to 3600; default 1800 = 30 minutes).
+# Gleap maintains its own 7-day Signed Session after verifying the token.
+TOKEN_TTL_SECONDS = "1800"
+
+# Required secrets (set via `wrangler secret put` or Cloudflare Dashboard):
+#   GLEAP_IDENTITY_KEY_ID - Key ID (kid) from Gleap Dashboard -> Settings -> Security -> Customer identity
+#   GLEAP_IDENTITY_SECRET - Secret from Gleap Dashboard -> Settings -> Security -> Customer identity
+#
+# Optional secret:
+#   CLERK_SECRET_KEY      - sk_test_... or sk_live_... to enrich email/name/phone/imageUrl from Clerk API
+#                           when those claims are not included in your Clerk session token template.
