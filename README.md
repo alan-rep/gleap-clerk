@@ -26,17 +26,35 @@ See [Gleap Customer Identity docs](https://docs.gleap.ai/en/articles/709-custome
 
 ### 2. Deploy the Worker
 
-Click **Deploy to Cloudflare** above, or deploy via Wrangler:
+Use **Deploy to Cloudflare** above or the Cloudflare CLI. This Worker has no runtime
+dependencies. For local work, install [Vite+](https://viteplus.dev/guide/).
+Install the matching global CLI once with `vp install -g cf@1.1.0`.
+Run all commands below from the standalone repository root or `gleap-clerk/`
+in FramerClerk.
 
 ```sh
-npx wrangler secret put GLEAP_IDENTITY_KEY_ID
-npx wrangler secret put GLEAP_IDENTITY_SECRET
-# Optional: only needed if your Clerk session token does not include email/name claims
-npx wrangler secret put CLERK_SECRET_KEY
-npx wrangler deploy
+vp pm ci
+vp run test
+cf build
+cf deploy --prebuilt --dry-run
 ```
 
-Configure the variables in `wrangler.toml` or **Cloudflare Dashboard → Workers → Settings → Variables and Secrets**:
+Use `cf dev` for local development with test values in `.dev.vars`.
+
+Configure the plain variables in `cloudflare.config.ts` before building. For the
+first deployment, prepare a private file outside Git containing the two required
+Gleap secrets and, if needed, `CLERK_SECRET_KEY`. The following commands sign in
+and **deploy** the Worker to your account.
+
+```sh
+cf auth login
+cf deploy --secrets-file /absolute/private/path/gleap.env
+```
+
+For an existing Worker with secrets already set, use `cf deploy`.
+With the dashboard button, check **Workers → Settings → Variables and Secrets**
+after setup. Supply the required secrets before using the integration and keep
+the plain variables in the repository configuration aligned with the dashboard.
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
