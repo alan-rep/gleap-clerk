@@ -26,7 +26,7 @@ See [Gleap Customer Identity docs](https://docs.gleap.ai/en/articles/709-custome
 
 ### 2. Deploy the Worker
 
-Click **Deploy to Cloudflare** above to clone and deploy this zero-dependency Worker in one click. The Cloudflare setup page prompts for only the **3 required values** (`CLERK_PUBLISHABLE_KEY`, `GLEAP_IDENTITY_KEY_ID`, and `GLEAP_IDENTITY_SECRET`).
+Click **Deploy to Cloudflare** above to clone and deploy this zero-dependency Worker in one click. The Cloudflare setup page prompts for the **3 required values** (`CLERK_PUBLISHABLE_KEY`, `GLEAP_IDENTITY_KEY_ID`, and `GLEAP_IDENTITY_SECRET`) and pre-fills `ALLOWED_ORIGINS` with `*` so you can optionally restrict allowed domains right away.
 
 Or deploy manually from the standalone repository root (or `gleap-clerk/` in FramerClerk) with Wrangler:
 
@@ -44,19 +44,14 @@ npx wrangler secret put GLEAP_IDENTITY_KEY_ID
 npx wrangler secret put GLEAP_IDENTITY_SECRET
 ```
 
-#### Required (prompted on Deploy to Cloudflare)
+#### Configuration (Deploy to Cloudflare)
 
-| Name | Type | Description |
-| --- | --- | --- |
-| `GLEAP_IDENTITY_KEY_ID` | Secret | Key ID (`kid`) from Gleap **Settings → Security → Customer identity** |
-| `GLEAP_IDENTITY_SECRET` | Secret | Secret from Gleap **Settings → Security → Customer identity** |
-| `CLERK_PUBLISHABLE_KEY` | Variable | `pk_live_...` / `pk_test_...` from **Clerk Dashboard → API Keys** |
-
-#### Optional (Cloudflare Dashboard)
-
-| Name | Type | Description |
-| --- | --- | --- |
-| `ALLOWED_ORIGINS` | Variable | Comma-separated allowed origins (e.g. `https://yourdomain.com,https://app.yourdomain.com`). Defaults to `*`. Add in **Cloudflare Dashboard → Workers → Settings → Variables and Secrets** to restrict which origins can call your Worker. |
+| Name | Type | Default | Description |
+| --- | --- | --- | --- |
+| `GLEAP_IDENTITY_KEY_ID` | Secret | *(required)* | Key ID (`kid`) from Gleap **Settings → Security → Customer identity** |
+| `GLEAP_IDENTITY_SECRET` | Secret | *(required)* | Secret from Gleap **Settings → Security → Customer identity** |
+| `CLERK_PUBLISHABLE_KEY` | Variable | *(required)* | `pk_live_...` / `pk_test_...` from **Clerk Dashboard → API Keys** |
+| `ALLOWED_ORIGINS` | Variable | `*` | Comma-separated allowed origins (e.g. `https://yourdomain.com,https://app.yourdomain.com`), or `*` to allow any origin |
 
 #### Clerk session token claims (recommended)
 

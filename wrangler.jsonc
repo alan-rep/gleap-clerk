@@ -5,5 +5,7 @@
     "vars": {
         // Your Clerk Publishable Key (pk_live_... or pk_test_...)
         "CLERK_PUBLISHABLE_KEY": "",
+        // Comma-separated allowed origins (e.g. https://yourdomain.com,https://app.yourdomain.com), or * to allow any origin
+        "ALLOWED_ORIGINS": "*",
     },
 }

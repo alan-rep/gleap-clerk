@@ -19,6 +19,9 @@
             },
             "CLERK_PUBLISHABLE_KEY": {
                 "description": "Your Clerk Publishable Key (`pk_live_...` or `pk_test_...`) from **Clerk Dashboard -> API Keys**."
+            },
+            "ALLOWED_ORIGINS": {
+                "description": "Comma-separated allowed origins (e.g. `https://yourdomain.com,https://app.yourdomain.com`), or `*` to allow any origin."
             }
         }
     }
