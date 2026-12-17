@@ -1,0 +1,102 @@
+name: Sync with upstream (gleap-clerk)
+
+on:
+    schedule:
+        # Check weekly on Mondays at 07:00 UTC
+        - cron: "0 7 * * 1"
+    workflow_dispatch:
+
+permissions:
+    contents: write
+    pull-requests: write
+    issues: write
+
+jobs:
+    sync-upstream:
+        if: github.repository != 'alan-rep/gleap-clerk'
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: "22"
+
+            - name: Sync from alan-rep/gleap-clerk
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+                  CURRENT_REPO: ${{ github.repository }}
+              run: |
+                  set -euo pipefail
+
+                  UPSTREAM_DIR="${RUNNER_TEMP}/upstream-gleap-clerk"
+                  rm -rf "$UPSTREAM_DIR"
+                  git clone --depth 1 --branch main https://github.com/alan-rep/gleap-clerk.git "$UPSTREAM_DIR"
+                  UPSTREAM_SHA=$(git -C "$UPSTREAM_DIR" rev-parse --short HEAD)
+
+                  node "${UPSTREAM_DIR}/scripts/sync-upstream.mjs" "$UPSTREAM_DIR" .
+
+                  if [ -z "$(git status --porcelain)" ]; then
+                      echo "Already up to date with alan-rep/gleap-clerk (${UPSTREAM_SHA})."
+                      echo "Already up to date with [alan-rep/gleap-clerk](https://github.com/alan-rep/gleap-clerk) (\`${UPSTREAM_SHA}\`)." >> "$GITHUB_STEP_SUMMARY"
+                      exit 0
+                  fi
+
+                  npm test
+
+                  BRANCH="sync/upstream"
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  git checkout -B "$BRANCH"
+                  git add -A
+                  git commit -m "chore: sync upstream gleap-clerk (${UPSTREAM_SHA})"
+                  git fetch origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" 2>/dev/null || true
+                  git push --force-with-lease origin "$BRANCH"
+
+                  COMPARE_URL="https://github.com/${CURRENT_REPO}/compare/${DEFAULT_BRANCH}...${BRANCH}?expand=1"
+                  PR_BODY=$(cat <<EOF
+                  Automated sync bringing updates from [alan-rep/gleap-clerk](https://github.com/alan-rep/gleap-clerk) (\`${UPSTREAM_SHA}\`).
+
+                  - Your \`wrangler.jsonc\` Worker \`name\` and \`vars\` (\`CLERK_PUBLISHABLE_KEY\`, \`ALLOWED_ORIGINS\`, etc.) are preserved.
+                  - Your Cloudflare Secrets (\`GLEAP_IDENTITY_KEY_ID\`, \`GLEAP_IDENTITY_SECRET\`) are untouched.
+                  - Merging this PR will automatically redeploy your Worker via Cloudflare Workers Builds.
+                  EOF
+                  )
+
+                  EXISTING_PR=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty' || true)
+                  if [ -n "$EXISTING_PR" ]; then
+                      gh pr edit "$EXISTING_PR" --body "$PR_BODY" || true
+                      echo "Updated PR #${EXISTING_PR}: https://github.com/${CURRENT_REPO}/pull/${EXISTING_PR}" >> "$GITHUB_STEP_SUMMARY"
+                      exit 0
+                  fi
+
+                  if PR_URL=$(gh pr create \
+                      --base "$DEFAULT_BRANCH" \
+                      --head "$BRANCH" \
+                      --title "chore: sync upstream gleap-clerk" \
+                      --body "$PR_BODY" 2>&1); then
+                      echo "Opened PR: ${PR_URL}" >> "$GITHUB_STEP_SUMMARY"
+                      exit 0
+                  fi
+
+                  echo "Could not open PR automatically (GitHub Actions PR creation may be disabled in repository settings). Pushed branch ${BRANCH}."
+                  ISSUE_TITLE="Update available from alan-rep/gleap-clerk"
+                  ISSUE_BODY=$(cat <<EOF
+                  New updates from [alan-rep/gleap-clerk](https://github.com/alan-rep/gleap-clerk) (\`${UPSTREAM_SHA}\`) have been pushed to the \`${BRANCH}\` branch (preserving your \`wrangler.jsonc\` settings).
+
+                  👉 **[Click here to open and merge the Pull Request](${COMPARE_URL})**
+
+                  Merging the PR will automatically redeploy your Worker via Cloudflare Workers Builds.
+
+                  *(Tip: to let this workflow open Pull Requests automatically next time, enable **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**.)*
+                  EOF
+                  )
+                  EXISTING_ISSUE=$(gh issue list --state open --search "\"${ISSUE_TITLE}\" in:title" --json number,title --jq ".[] | select(.title == \"${ISSUE_TITLE}\") | .number" | head -n 1 || true)
+                  if [ -n "$EXISTING_ISSUE" ]; then
+                      gh issue edit "$EXISTING_ISSUE" --body "$ISSUE_BODY" || true
+                  else
+                      gh issue create --title "$ISSUE_TITLE" --body "$ISSUE_BODY" || true
+                  fi
+                  echo "Updates pushed to \`${BRANCH}\`. [Create & merge Pull Request](${COMPARE_URL})." >> "$GITHUB_STEP_SUMMARY"

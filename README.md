@@ -274,6 +274,14 @@ This Worker never needs your `CLERK_SECRET_KEY` and makes **0 calls** to Clerk's
 
 No custom script needed — FramerClerk handles the Gleap bridge automatically. In the FramerClerk plugin (**Setup → Gleap identity tokens**), switch to **Self-hosted** and paste your deployed Worker URL.
 
+## Keeping your Worker up to date
+
+Because **Deploy to Cloudflare** clones this repository into your GitHub account (rather than creating a GitHub fork), your deployed repository includes a built-in **Sync with upstream (`gleap-clerk`)** GitHub Action (`.github/workflows/sync-upstream.yml`):
+
+- **Automatic weekly check** (Mondays at 07:00 UTC) and **manual 1-click sync** via **Actions → Sync with upstream (gleap-clerk) → Run workflow**.
+- Updates the Worker code and tests from `alan-rep/gleap-clerk` while **preserving your `wrangler.jsonc` `name`, `CLERK_PUBLISHABLE_KEY`, `ALLOWED_ORIGINS`, and Cloudflare secrets**.
+- Opens a Pull Request (or pushes the `sync/upstream` branch with a 1-click PR link if GitHub Actions PR creation is disabled in **Settings → Actions → General**). Merging the PR automatically redeploys your Worker via Cloudflare Workers Builds.
+
 ## API
 
 - `GET /health` → `{ "ok": true, "service": "gleap-clerk" }`
