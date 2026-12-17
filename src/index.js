@@ -1,4 +1,5 @@
 const JWKS_CACHE_TTL_MS = 10 * 60 * 1000
+const TOKEN_TTL_SECONDS = 1800
 const jwksCache = new Map()
 
 function base64UrlEncodeBytes(bytes) {
@@ -25,9 +26,6 @@ function base64UrlDecodeJson(str) {
 }
 
 export function resolveClerkIssuer(env) {
-    const explicit = typeof env?.CLERK_ISSUER === "string" ? env.CLERK_ISSUER.trim() : ""
-    if (explicit) return explicit.replace(/\/+$/, "")
-
     const pk =
         typeof env?.CLERK_PUBLISHABLE_KEY === "string" ? env.CLERK_PUBLISHABLE_KEY.trim() : ""
     if (!/^pk_(test|live)_/.test(pk)) return ""
@@ -200,53 +198,12 @@ function buildPayloadFromClaims(claims) {
     return payload
 }
 
-async function enrichPayloadFromClerkApi(payload, clerkSecretKey) {
-    if (!clerkSecretKey || (payload.email && payload.name)) return payload
-    try {
-        const res = await fetch(
-            `https://api.clerk.com/v1/users/${encodeURIComponent(payload.userId)}`,
-            {
-                headers: { Authorization: `Bearer ${clerkSecretKey}` },
-            },
-        )
-        if (!res.ok) return payload
-        const user = await res.json()
-        const enriched = { ...payload }
-        if (!enriched.email) {
-            const primaryEmail = user.email_addresses?.find(
-                (item) => item.id === user.primary_email_address_id,
-            )
-            if (primaryEmail?.email_address) enriched.email = primaryEmail.email_address
-        }
-        if (!enriched.name) {
-            const name = [user.first_name, user.last_name]
-                .filter((part) => typeof part === "string" && part.trim())
-                .map((part) => part.trim())
-                .join(" ")
-            if (name) enriched.name = name
-        }
-        if (!enriched.phone) {
-            const primaryPhone = user.phone_numbers?.find(
-                (item) => item.id === user.primary_phone_number_id,
-            )
-            if (primaryPhone?.phone_number) enriched.phone = primaryPhone.phone_number
-        }
-        if (user.image_url && !enriched.customData?.imageUrl) {
-            enriched.customData = { ...(enriched.customData ?? {}), imageUrl: user.image_url }
-        }
-        return enriched
-    } catch {
-        return payload
-    }
-}
-
-export async function mintGleapIdentityJwt(payload, secret, keyId, ttlSeconds = 1800) {
+export async function mintGleapIdentityJwt(payload, secret, keyId) {
     if (!payload?.userId || !secret || !keyId) {
         throw new Error("Missing required Gleap JWT inputs")
     }
-    const clampedTtl = Math.max(60, Math.min(3600, Number(ttlSeconds) || 1800))
     const now = Math.floor(Date.now() / 1000)
-    const exp = now + clampedTtl
+    const exp = now + TOKEN_TTL_SECONDS
     const header = { alg: "HS256", typ: "JWT", kid: keyId }
     const fullPayload = { ...payload, iat: now, exp }
     const signingInput = `${base64UrlEncodeJson(header)}.${base64UrlEncodeJson(fullPayload)}`
@@ -380,18 +337,12 @@ export default {
                 return jsonResponse({ error: "Unauthorized" }, 401, allowOrigin)
             }
 
-            const basePayload = buildPayloadFromClaims(claims)
-            if (!basePayload) {
+            const payload = buildPayloadFromClaims(claims)
+            if (!payload) {
                 return jsonResponse({ error: "Unauthorized" }, 401, allowOrigin)
             }
 
-            const payload = await enrichPayloadFromClerkApi(basePayload, env?.CLERK_SECRET_KEY)
-            const { token, expiresAt } = await mintGleapIdentityJwt(
-                payload,
-                secret,
-                keyId,
-                env?.TOKEN_TTL_SECONDS,
-            )
+            const { token, expiresAt } = await mintGleapIdentityJwt(payload, secret, keyId)
             return jsonResponse({ userId: payload.userId, token, expiresAt }, 200, allowOrigin)
         }
 

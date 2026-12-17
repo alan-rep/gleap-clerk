@@ -26,45 +26,50 @@ See [Gleap Customer Identity docs](https://docs.gleap.ai/en/articles/709-custome
 
 ### 2. Deploy the Worker
 
-Use **Deploy to Cloudflare** above or the Cloudflare CLI. This Worker has no runtime
-dependencies. For local work, install [Vite+](https://viteplus.dev/guide/).
-Install the matching global CLI once with `vp install -g cf@1.1.0`.
-Run all commands below from the standalone repository root or `gleap-clerk/`
-in FramerClerk.
+Click **Deploy to Cloudflare** above to clone and deploy this zero-dependency Worker in one click. The Cloudflare setup page prompts for only the **3 required values** (`CLERK_PUBLISHABLE_KEY`, `GLEAP_IDENTITY_KEY_ID`, and `GLEAP_IDENTITY_SECRET`).
+
+Or deploy manually from the standalone repository root (or `gleap-clerk/` in FramerClerk) with Wrangler:
 
 ```sh
-vp pm ci
-vp run test
-cf build
-cf deploy --prebuilt --dry-run
+# Local tests (zero dependencies)
+npm test
+
+# Local development
+cp .dev.vars.example .dev.vars
+npx wrangler dev
+
+# Deploy and configure secrets
+npx wrangler deploy
+npx wrangler secret put GLEAP_IDENTITY_KEY_ID
+npx wrangler secret put GLEAP_IDENTITY_SECRET
 ```
 
-Use `cf dev` for local development with test values in `.dev.vars`.
+#### Required (prompted on Deploy to Cloudflare)
 
-Configure the plain variables in `cloudflare.config.ts` before building. For the
-first deployment, prepare a private file outside Git containing the two required
-Gleap secrets and, if needed, `CLERK_SECRET_KEY`. The following commands sign in
-and **deploy** the Worker to your account.
+| Name | Type | Description |
+| --- | --- | --- |
+| `GLEAP_IDENTITY_KEY_ID` | Secret | Key ID (`kid`) from Gleap **Settings → Security → Customer identity** |
+| `GLEAP_IDENTITY_SECRET` | Secret | Secret from Gleap **Settings → Security → Customer identity** |
+| `CLERK_PUBLISHABLE_KEY` | Variable | `pk_live_...` / `pk_test_...` from **Clerk Dashboard → API Keys** |
 
-```sh
-cf auth login
-cf deploy --secrets-file /absolute/private/path/gleap.env
+#### Optional (Cloudflare Dashboard)
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `ALLOWED_ORIGINS` | Variable | Comma-separated allowed origins (e.g. `https://yourdomain.com,https://app.yourdomain.com`). Defaults to `*`. Add in **Cloudflare Dashboard → Workers → Settings → Variables and Secrets** to restrict which origins can call your Worker. |
+
+#### Clerk session token claims (recommended)
+
+This Worker never needs your `CLERK_SECRET_KEY` and makes **0 calls** to Clerk's API. To include user profile fields (`email`, `name`, `imageUrl`, and optionally `phone`) inside the signed Gleap JWT, add them in **Clerk Dashboard → Sessions → Customize session token**:
+
+```json
+{
+    "email": "{{user.primary_email_address}}",
+    "firstName": "{{user.first_name}}",
+    "lastName": "{{user.last_name}}",
+    "imageUrl": "{{user.image_url}}"
+}
 ```
-
-For an existing Worker with secrets already set, use `cf deploy`.
-With the dashboard button, check **Workers → Settings → Variables and Secrets**
-after setup. Supply the required secrets before using the integration and keep
-the plain variables in the repository configuration aligned with the dashboard.
-
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `GLEAP_IDENTITY_KEY_ID` | Secret | Yes | Key ID (`kid`) from Gleap **Settings → Security → Customer identity** |
-| `GLEAP_IDENTITY_SECRET` | Secret | Yes | Secret from Gleap **Settings → Security → Customer identity** |
-| `CLERK_PUBLISHABLE_KEY` | Variable | Yes* | `pk_live_...` / `pk_test_...` from **Clerk Dashboard → API Keys** (*or set `CLERK_ISSUER`) |
-| `CLERK_ISSUER` | Variable | No | Explicit Clerk Frontend API URL (e.g. `https://clerk.yourdomain.com`) if not using `CLERK_PUBLISHABLE_KEY` |
-| `ALLOWED_ORIGINS` | Variable | Recommended | Comma-separated allowed origins (e.g. `https://yourdomain.com,https://app.yourdomain.com`). Defaults to `*` |
-| `TOKEN_TTL_SECONDS` | Variable | No | Short-lived Gleap JWT TTL in seconds (`60`–`3600`, default `1800`) |
-| `CLERK_SECRET_KEY` | Secret | No | `sk_live_...` / `sk_test_...` fallback to enrich `email`, `name`, `phone`, `imageUrl` from Clerk's API when absent from the Clerk session token. To avoid Clerk API calls altogether, add those claims in **Clerk Dashboard → Sessions → Customize session token** instead. |
 
 ### 3. Frontend integration
 

@@ -1,0 +1,9 @@
+{
+    "name": "gleap-clerk",
+    "main": "src/index.js",
+    "compatibility_date": "2024-12-01",
+    "vars": {
+        // Your Clerk Publishable Key (pk_live_... or pk_test_...)
+        "CLERK_PUBLISHABLE_KEY": "",
+    },
+}

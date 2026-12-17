@@ -1,0 +1,3 @@
+# Required secrets from Gleap Dashboard -> Settings -> Security -> Customer identity
+GLEAP_IDENTITY_KEY_ID=
+GLEAP_IDENTITY_SECRET=

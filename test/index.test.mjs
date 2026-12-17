@@ -45,22 +45,20 @@ async function createRsaKeyPairAndSignJwt(payload, kid = "clerk_kid_1") {
     }
 }
 
-test("resolveClerkIssuer decodes publishable key or prefers explicit issuer", () => {
-    const pk = `pk_test_${btoa("example.clerk.accounts.dev$")}`
+test("resolveClerkIssuer decodes Clerk publishable keys", () => {
+    const testPk = `pk_test_${btoa("example.clerk.accounts.dev$")}`
+    const livePk = `pk_live_${btoa("clerk.example.com$")}`
     assert.equal(
-        resolveClerkIssuer({ CLERK_PUBLISHABLE_KEY: pk }),
+        resolveClerkIssuer({ CLERK_PUBLISHABLE_KEY: testPk }),
         "https://example.clerk.accounts.dev",
     )
-    assert.equal(
-        resolveClerkIssuer({
-            CLERK_PUBLISHABLE_KEY: pk,
-            CLERK_ISSUER: "https://clerk.custom.dev/",
-        }),
-        "https://clerk.custom.dev",
-    )
+    assert.equal(resolveClerkIssuer({ CLERK_PUBLISHABLE_KEY: livePk }), "https://clerk.example.com")
+    assert.equal(resolveClerkIssuer({ CLERK_ISSUER: "https://clerk.custom.dev/" }), "")
+    assert.equal(resolveClerkIssuer({ CLERK_PUBLISHABLE_KEY: "invalid" }), "")
 })
 
-test("isOriginAllowed enforces wildcard and comma-separated allowlists", () => {
+test("isOriginAllowed enforces default wildcard and comma-separated allowlists", () => {
+    assert.equal(isOriginAllowed("https://any.site", undefined), "*")
     assert.equal(isOriginAllowed("https://any.site", "*"), "*")
     assert.equal(
         isOriginAllowed("https://app.example.com", "https://example.com, https://app.example.com/"),
@@ -113,7 +111,7 @@ test("POST /gleap/identity-token verifies Clerk JWT and mints HS256 Gleap JWT wi
                 body: JSON.stringify({ clerkToken }),
             }),
             {
-                CLERK_ISSUER: issuer,
+                CLERK_PUBLISHABLE_KEY: `pk_test_${btoa("gleap-test.clerk.accounts.dev$")}`,
                 GLEAP_IDENTITY_KEY_ID: keyId,
                 GLEAP_IDENTITY_SECRET: secret,
                 ALLOWED_ORIGINS: "https://app.example.com",
@@ -137,6 +135,7 @@ test("POST /gleap/identity-token verifies Clerk JWT and mints HS256 Gleap JWT wi
         assert.equal(payload.plan, "pro_plan")
         assert.deepEqual(payload.company, { id: "org_42", name: "Analytical Engines" })
         assert.equal(payload.customData.clerkFeatures, "standard_access,protected_cms_access")
+        assert.equal(payload.exp - payload.iat, 1800)
 
         const hmacKey = await crypto.subtle.importKey(
             "raw",
@@ -166,7 +165,7 @@ test("mintGleapIdentityJwt rejects incomplete inputs", async () => {
 
 test("POST /gleap/identity-token rejects oversized request bodies with 413", async () => {
     const env = {
-        CLERK_ISSUER: "https://gleap-test.clerk.accounts.dev",
+        CLERK_PUBLISHABLE_KEY: `pk_test_${btoa("gleap-test.clerk.accounts.dev$")}`,
         GLEAP_IDENTITY_KEY_ID: "gleap_kid_99",
         GLEAP_IDENTITY_SECRET: "gleap_super_secret_key",
         ALLOWED_ORIGINS: "https://app.example.com",
